@@ -4,6 +4,22 @@ All notable changes to this project are documented in this file.
 
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
+## 1.4.72
+
+- 2D layout honours stored cis/trans configurations of ring double bonds that a
+  ring-system layout draws wrongly. It first folds part of the ring system
+  across two hinge atoms (every bond keeps its length), and otherwise moves a
+  squeezed alkene carbon to the centroid of its three neighbors; a change is
+  kept only when it fixes configurations without breaking others or crowding
+  atoms. CHEBI:197951, a Z double bond in a bridged 10-membered ring, now
+  exports to molfile, V3000 and SDF; the writers refused it before. Java CDK
+  2.14.1 lays such macrocycles out from templates; this reaches the same
+  configurations without a template library, with a shorter bond in the
+  repaired case.
+- On 1,311 ChEBI 252 InChIs, 1,285 round-trip their InChIKey through all six
+  connection-table formats (1.4.71: 1,279).
+- All 779 tests pass on macOS and all 778 portable tests pass on ARM64 Ubuntu.
+
 ## 1.4.71
 
 - Structures rebuilt from a Standard InChI take their bond orders, hydrogens

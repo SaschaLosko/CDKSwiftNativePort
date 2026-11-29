@@ -42,6 +42,25 @@ final class InChIRebuildRoundTripTests: XCTestCase {
         XCTAssertTrue(reread.bonds.allSatisfy { $0.doubleBondStereo == nil })
     }
 
+    /// CHEBI:197951 has a Z double bond in a bridged 10-membered ring. The ring
+    /// layout squeezed both substituents of one alkene carbon onto one side of
+    /// the bond, so the molfile and CDXML writers refused it; Java CDK 2.14.1
+    /// lays it out with the configuration intact. The layout repair now places
+    /// that carbon trigonally.
+    func testMacrocycleAlkeneConfigurationSurvivesCTfileExport() throws {
+        let inchi =
+            "InChI=1S/C19H22O5/c1-9-4-15-13(18(9)22)3-2-10-5-11(20)6-12-7-17(21)16(8-14(10)15)19(23)24-12/h2-3,8-15,20H,4-7H2,1H3/b16-8-/t9-,10-,11-,12-,13+,14+,15+/m1/s1"
+        let molecule = try XCTUnwrap(CDKFileImporter.readMolecules(text: inchi, fileExtension: "inchi").first)
+        for format in [CDKFileExportFormat.mol, .molV3000, .sdf] {
+            let text = try CDKFileExporter.write(molecules: [molecule], as: format)
+            let reread = try XCTUnwrap(
+                CDKFileImporter.readMolecules(
+                    text: text, fileExtension: format == .sdf ? "sdf" : "mol"
+                ).first)
+            XCTAssertEqual(key(reread), "BYUKEFZLYIFNCB-IXYWQHHVSA-N", "\(format)")
+        }
+    }
+
     /// ChEBI 252 Standard InChIs (CC BY 4.0): CHEBI:16013, 39579, 63627, 214812
     /// and 229646 (thiophene, uracil, imidazole and pyrimidine systems and a
     /// salt), then 30 sampled structures that 1.4.70 rebuilt with other bond
