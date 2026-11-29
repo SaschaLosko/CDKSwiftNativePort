@@ -22,8 +22,10 @@ public struct CDKTetrahedralStereo: Hashable, Sendable {
     /// The winding of the same configuration with the ligands listed in `order`,
     /// which must be a permutation of `ligands`.
     public func isAnticlockwise(listing order: [Int]) -> Bool? {
-        guard order.count == 4, Set(order) == Set(ligands) else { return nil }
-        var permutation = order.map { ligands.firstIndex(of: $0)! }
+        guard order.count == 4, ligands.count == 4, Set(ligands).count == 4, Set(order) == Set(ligands) else {
+            return nil
+        }
+        var permutation = order.compactMap { ligands.firstIndex(of: $0) }
         var swaps = 0
         for index in permutation.indices {
             while permutation[index] != index {
@@ -64,7 +66,7 @@ public enum CDKTetrahedralStereoPerception {
         }
         var expected = Set(graph.neighbors[atom.id, default: []])
         if expected.count == 3 { expected.insert(atom.id) }
-        guard Set(order) == expected, expected.count == 4 else { return nil }
+        guard order.count == 4, Set(order) == expected, expected.count == 4 else { return nil }
         // `clockwise` is the internal name of the SMILES `@` configuration.
         return CDKTetrahedralStereo(center: atom.id, ligands: order, anticlockwise: atom.chirality == .clockwise)
     }
@@ -81,7 +83,9 @@ public enum CDKTetrahedralStereoPerception {
     ) -> (stereo: CDKTetrahedralStereo, volume: Double)? {
         guard isTetracoordinate(center, graph: graph) else { return nil }
         let neighbors = graph.neighbors[center, default: []]
-        guard neighbors.count == 3 || neighbors.count == 4 else { return nil }
+        guard neighbors.count == 3 || neighbors.count == 4, Set(neighbors).count == neighbors.count else {
+            return nil
+        }
 
         var ligands = neighbors
         var elevations: [Int] = []

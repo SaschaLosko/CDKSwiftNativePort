@@ -146,9 +146,12 @@ enum CDKMDLStereo {
         func position(_ id: Int) -> CGPoint? { molecule.atom(id: id)?.position }
         func side(_ end: Int, _ other: Int, first: Int) -> Int? {
             let substituents = molecule.neighbors(of: end).filter { $0 != other }
+            // Repeated bonds between the same atoms leave the geometry undefined.
             guard substituents.count == 1 || substituents.count == 2,
+                Set(substituents).count == substituents.count,
+                substituents.contains(first),
                 let a = position(first),
-                let b = position(substituents.count == 2 ? substituents.first { $0 != first }! : end),
+                let b = position(substituents.first { $0 != first } ?? end),
                 let c = position(other)
             else { return nil }
             let det = Double((a.x - c.x) * (b.y - c.y) - (a.y - c.y) * (b.x - c.x))

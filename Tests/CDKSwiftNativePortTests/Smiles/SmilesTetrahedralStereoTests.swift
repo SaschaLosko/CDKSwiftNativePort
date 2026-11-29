@@ -136,6 +136,33 @@ final class SmilesTetrahedralStereoTests: XCTestCase {
         XCTAssertFalse(generator.create(molecule).contains("@"))
     }
 
+    /// Repeated bond lines (found by fuzzing a ChEBI molfile) leave the alkene
+    /// and the wedged center unspecified instead of trapping.
+    func testRepeatedBondsDoNotTrapStereoPerception() throws {
+        let molfile = """
+
+              CDK
+
+              5  6  0  0  0  0            999 V2000
+                0.0000    0.0000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
+                1.2990    0.7500    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
+                2.5981    0.0000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
+                3.8971    0.7500    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
+               -1.2990    0.7500    0.0000 F   0  0  0  0  0  0  0  0  0  0  0  0
+              1  2  1  0  0  0  0
+              1  2  1  1  0  0  0
+              2  3  2  0  0  0  0
+              3  4  1  0  0  0  0
+              1  5  1  0  0  0  0
+              1  5  1  6  0  0  0
+            M  END
+            """
+        let molecule = try XCTUnwrap(CDKFileImporter.readMolecules(text: molfile, fileExtension: "mol").first)
+        XCTAssertTrue(molecule.bonds.allSatisfy { $0.doubleBondStereo == nil })
+        XCTAssertTrue(CDKTetrahedralStereoPerception.centers(in: molecule).isEmpty)
+        _ = generator.create(molecule)
+    }
+
     /// Structures rebuilt from a Standard InChI keep their tetrahedral and
     /// double-bond stereochemistry through every connection-table format. The
     /// writers draw wedges that read back as the stored configurations.

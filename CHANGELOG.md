@@ -4,6 +4,14 @@ All notable changes to this project are documented in this file.
 
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
+## 1.4.70
+
+- Molfiles that list the same bond twice no longer trap while reading alkene
+  geometry; such double bonds and the tetrahedral centers next to them stay
+  unspecified. The regression came with 1.4.68's CDK-style geometry reading
+  and was found by fuzzing a ChEBI molfile.
+- All 776 tests pass on macOS and all 775 portable tests pass on ARM64 Ubuntu.
+
 ## 1.4.69
 
 - SMILES lone-pair stereocenters such as `C[S@](=O)CC` and `C[P@](F)Cl` keep
