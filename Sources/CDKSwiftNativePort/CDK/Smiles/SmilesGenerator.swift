@@ -108,8 +108,9 @@ public final class CDKSmilesGenerator {
             participants.map { participant in
                 let molecule = participant.molecule
                 let core = createCoreSmiles(molecule)
+                let stereoIDs = Set(CDKTetrahedralStereoPerception.centers(in: molecule).keys)
                 for (index, id) in core.atomOutputOrder.enumerated() {
-                    guard let atom = molecule.atom(id: id), atom.chirality != .none else { continue }
+                    guard let atom = molecule.atom(id: id), stereoIDs.contains(id) else { continue }
                     hasGroup = hasGroup || atom.cxStereoGroup != nil
                     stereoGroups[offset + index] =
                         atom.cxStereoGroup
@@ -145,6 +146,31 @@ public final class CDKSmilesGenerator {
             flavor.contains(.useAromaticSymbols) ? molecule.aromaticDisplayBondIDs() : Set<Int>()
 
         let components = connectedComponents(molecule, adjacency: adjacency)
+        let stereoCenters =
+            flavor.contains(.isomeric) ? CDKTetrahedralStereoPerception.centers(in: molecule) : [:]
+        // Bracket atoms state their hydrogen count; take it from the MDL valence
+        // model, as CDK does, when the input did not state one.
+        var bondsByAtom: [Int: [Bond]] = [:]
+        for bond in molecule.bonds {
+            bondsByAtom[bond.a1, default: []].append(bond)
+            bondsByAtom[bond.a2, default: []].append(bond)
+        }
+        var stereoHydrogens: [Int: Int] = [:]
+        var plainHydrogenIDs: Set<Int> = []
+        for atom in molecule.atoms {
+            let atomBonds = bondsByAtom[atom.id, default: []]
+            if let stated = atom.explicitHydrogenCount, stated == organicSubsetHydrogens(atom, bonds: atomBonds) {
+                plainHydrogenIDs.insert(atom.id)
+            }
+            // Radicals and metals keep an unstated count unwritten: InChI adds
+            // hydrogens only to nonmetals with their normal valence.
+            if atom.explicitHydrogenCount == nil, atom.radical == nil, atom.radicalType == nil,
+                Self.hydrogenBearingElements.contains(atom.element.uppercased()),
+                stereoCenters[atom.id] != nil || requiresBracket(atom)
+            {
+                stereoHydrogens[atom.id] = CDKMDLValence.implicitHydrogens(for: atom, bonds: atomBonds)
+            }
+        }
 
         var componentStrings: [String] = []
         componentStrings.reserveCapacity(components.count)
@@ -217,6 +243,9 @@ public final class CDKSmilesGenerator {
                 atomByID: atomByID,
                 aromaticBondIDs: aromaticBondIDs,
                 directionalMarks: directionalMarks,
+                stereoCenters: stereoCenters,
+                stereoHydrogens: stereoHydrogens,
+                plainHydrogenIDs: plainHydrogenIDs,
                 atomOutputOrder: &atomOutputOrder,
                 visited: &visitedTreeAtoms)
             componentStrings.append(rendered)
@@ -311,10 +340,14 @@ public final class CDKSmilesGenerator {
 
         if shouldEmitLigandOrdering {
             state.ligandOrdering = [:]
+            // `@`/`@@` are written for the SMILES neighbor order, so a tetrahedral
+            // center's stored ligand order must not be emitted as `LO`.
+            let stereoIDs = Set(CDKTetrahedralStereoPerception.centers(in: molecule).keys)
             for atomID in atomIDs {
                 guard let atom = atomByID[atomID],
                     let outputIndex = atomIndexByID[atomID],
-                    let orderingIDs = atom.ligandOrderingAtomIDs
+                    let orderingIDs = atom.ligandOrderingAtomIDs,
+                    !stereoIDs.contains(atomID)
                 else { continue }
                 let orderingIndices = orderingIDs.compactMap { atomIndexByID[$0] }
                 guard !orderingIndices.isEmpty else { continue }
@@ -334,9 +367,9 @@ public final class CDKSmilesGenerator {
 
             if !state.stereoGroups.isEmpty && !state.racemic {
                 let groupedIndices = Set(state.stereoGroups.keys)
+                let stereoIDs = Set(CDKTetrahedralStereoPerception.centers(in: molecule).keys)
                 for atomID in atomIDs {
-                    guard let atom = atomByID[atomID],
-                        atom.chirality != .none,
+                    guard stereoIDs.contains(atomID),
                         let outputIndex = atomIndexByID[atomID],
                         !groupedIndices.contains(outputIndex)
                     else { continue }
@@ -799,8 +832,8 @@ public final class CDKSmilesGenerator {
         }
 
         var candidates: [StereoDoubleBond] = []
-        for (edge, bond) in bondByEdge.sorted(by: { $0.key < $1.key }) {
-            guard bond.order == .double, treeEdges.contains(edge),
+        for (_, bond) in bondByEdge.sorted(by: { $0.key < $1.key }) {
+            guard bond.order == .double,
                 let configuration = bond.doubleBondStereo,
                 let references = bond.stereoReferenceAtomIDs, references.count == 4
             else { continue }
@@ -956,6 +989,9 @@ public final class CDKSmilesGenerator {
         atomByID: [Int: Atom],
         aromaticBondIDs: Set<Int>,
         directionalMarks: [Int: String],
+        stereoCenters: [Int: CDKTetrahedralStereo],
+        stereoHydrogens: [Int: Int],
+        plainHydrogenIDs: Set<Int>,
         atomOutputOrder: inout [Int],
         visited: inout Set<Int>
     ) -> String {
@@ -973,15 +1009,29 @@ public final class CDKSmilesGenerator {
 
                 guard let atom = atomByID[atomID] else { continue }
 
-                out += atomToken(atom)
-
-                for closure in ringClosuresByAtom[atomID] ?? [] {
-                    out += closure.bondSymbol + ringToken(closure.number)
-                }
-
                 let children = treeAdjacency[atomID, default: []]
                     .filter { $0 != parent }
                     .sorted()
+                let closures = ringClosuresByAtom[atomID] ?? []
+
+                // Neighbors in written order: the preceding atom, the implicit
+                // hydrogen or lone pair, ring closures, then branches.
+                var stereoToken: String?
+                if let center = stereoCenters[atomID] {
+                    var order = parent.map { [$0] } ?? []
+                    if center.ligands.contains(atomID) { order.append(atomID) }
+                    order += closures.map(\.partner) + children
+                    if let anticlockwise = center.isAnticlockwise(listing: order) {
+                        stereoToken = anticlockwise ? "@" : "@@"
+                    }
+                }
+                out += atomToken(
+                    atom, stereo: stereoToken, hydrogens: stereoHydrogens[atomID],
+                    defaultHydrogens: plainHydrogenIDs.contains(atomID))
+
+                for closure in closures {
+                    out += closure.bondSymbol + ringToken(closure.number)
+                }
 
                 guard let mainChild = children.last else {
                     continue
@@ -1028,7 +1078,12 @@ public final class CDKSmilesGenerator {
         return "%\(number)"
     }
 
-    private func atomToken(_ atom: Atom) -> String {
+    /// `stereo` is the `@`/`@@` mark for the written neighbor order; a marked
+    /// atom is bracketed. `hydrogens` is the count for a bracket atom without
+    /// a stated one.
+    private func atomToken(
+        _ atom: Atom, stereo: String? = nil, hydrogens: Int? = nil, defaultHydrogens: Bool = false
+    ) -> String {
         if cxAtomLabel(for: atom) != nil {
             return "*"
         }
@@ -1043,7 +1098,7 @@ public final class CDKSmilesGenerator {
         }
 
         let plain = plainSymbol(for: atom)
-        if !requiresBracket(atom), let plain {
+        if stereo == nil, !requiresBracket(atom, statedHydrogensAreDefault: defaultHydrogens), let plain {
             return plain
         }
 
@@ -1055,19 +1110,11 @@ public final class CDKSmilesGenerator {
 
         token += bracketElementSymbol(for: atom)
 
-        if flavor.contains(.isomeric) {
-            switch atom.chirality {
-            case .clockwise:
-                token += "@"
-            case .anticlockwise:
-                token += "@@"
-            case .none:
-                break
-            }
-        }
-
+        if let stereo { token += stereo }
         if let h = atom.explicitHydrogenCount {
             token += hydrogenToken(h)
+        } else if let hydrogens, hydrogens > 0 {
+            token += hydrogenToken(hydrogens)
         }
 
         if atom.charge != 0 {
@@ -1229,16 +1276,43 @@ public final class CDKSmilesGenerator {
         return string
     }
 
-    private func requiresBracket(_ atom: Atom) -> Bool {
+    /// A stated hydrogen count that equals the organic-subset default does not
+    /// need a bracket.
+    private func requiresBracket(_ atom: Atom, statedHydrogensAreDefault: Bool = false) -> Bool {
         if atom.queryType != nil || atom.atomList != nil { return true }
         if atom.charge != 0 { return true }
-        if atom.explicitHydrogenCount != nil { return true }
+        if atom.explicitHydrogenCount != nil, !statedHydrogensAreDefault { return true }
         if atom.radical != nil || atom.radicalType != nil { return true }
-        if flavor.contains(.isomeric) {
-            if atom.isotopeMassNumber != nil { return true }
-            if atom.chirality != .none { return true }
-        }
+        if flavor.contains(.isomeric), atom.isotopeMassNumber != nil { return true }
         return plainSymbol(for: atom) == nil
+    }
+
+    private static let hydrogenBearingElements: Set<String> = [
+        "B", "C", "N", "O", "F", "SI", "P", "S", "CL", "AS", "SE", "BR", "TE", "I",
+    ]
+
+    /// Hydrogens a non-aromatic organic-subset atom has when written without a
+    /// bracket, or nil for atoms that must be bracketed anyway.
+    private func organicSubsetHydrogens(_ atom: Atom, bonds: [Bond]) -> Int? {
+        guard !atom.aromatic, atom.charge == 0, atom.isotopeMassNumber == nil, atom.radical == nil else {
+            return nil
+        }
+        let valences: [Int]
+        switch atom.element.uppercased() {
+        case "B": valences = [3]
+        case "C": valences = [4]
+        case "N", "P": valences = [3, 5]
+        case "O": valences = [2]
+        case "S": valences = [2, 4, 6]
+        case "F", "CL", "BR", "I": valences = [1]
+        default: return nil
+        }
+        guard bonds.allSatisfy({ $0.order != .aromatic && $0.coordinateBondReferenceAtomID == nil }) else {
+            return nil
+        }
+        let sum = bonds.reduce(0) { $0 + Int($1.order.valenceContribution) }
+        guard let valence = valences.first(where: { $0 >= sum }) else { return 0 }
+        return valence - sum
     }
 
     private func plainSymbol(for atom: Atom) -> String? {

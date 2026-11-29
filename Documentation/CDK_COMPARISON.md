@@ -280,6 +280,43 @@ The bounded regression corpus covers tetrahedral and alkene stereo, including
 unspecified controls; this does not assert parity for every CML stereo class.
 The encoding follows the [CML molecular convention](https://www.xml-cml.org/convention/molecular).
 
+### Tetrahedral stereo from drawings (1.4.68)
+
+`CDKTetrahedralStereoPerception` reads tetrahedral configurations as CDK
+2.14.1's `StereoElementFactory2D` does: wedges and hashes whose narrow end is
+at a candidate center (the element, charge, valence and hydrogen rules of
+`Stereocenters.supportedType`, without the symmetry check), the signed volume
+of the unit bond vectors with their elevations, and a hashed wedge whose wide
+end is at the center when no other wedge points from it. Drawings with their
+own 2D coordinates are read from their wedges; structures with generated
+coordinates use their stored configuration and ligand order (SMILES, InChI,
+CML and 0D CTfile parity). The SMILES writer, the atom-by-atom InChI path and
+CXSMILES stereo groups use this one view, and `@`/`@@` are written for the
+neighbor order of the written SMILES. Bracket atoms state their hydrogen
+count from CDK's `MDLValence` model.
+
+Molfile double bonds take their geometry with CDK's 0.1 determinant
+threshold, so nearly linear drawings stay unspecified. Atom parity in a 2D
+molfile no longer defines stereo. Structures rebuilt from an InChI take their
+ordered tetrahedral neighbors from the reference library and get wedges that
+read back as the stored configuration.
+
+`SmilesTetrahedralStereoTests` compares 80 wedged ChEBI 252 molfiles with the
+isomeric SMILES of Java CDK 2.14.1 by Standard InChIKey. On every fifth wedged
+ChEBI 252 V2000 structure (23,277), the first 4,000 gave: molfile InChIKey equal
+to ChEBI's for 3,994, this package's SMILES equal to the molfile for 3,982 and
+Java's for 3,975, and the two SMILES equal for 3,991. Known differences:
+
+- CDK ignores a center whose atom parity is 3 (either); this package keeps the
+  wedges, as InChI does, so its SMILES can be more specific than Java's.
+- Bridgehead nitrogen centers use a three-ring-bond test without CDK's fused-
+  bond exclusion. Neither writer encodes the nitrogen stereo InChI perceives
+  in some quinolizidines.
+- Extended tetrahedral (allene) and atropisomeric stereo are not read from
+  drawings.
+- CTfile export still rejects cis/trans layouts it cannot reconcile in rings,
+  and multi-component InChIs with metal centers do not rebuild reliably.
+
 ### Additional 2.14 stereo regression work (1.4.51)
 
 The #1340/#1370 regression themes are covered by `CDK214StereoTests`:

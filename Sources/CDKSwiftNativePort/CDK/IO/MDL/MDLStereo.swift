@@ -4,7 +4,10 @@ import Foundation
 /// order. Double-bond geometry is explicit on export; synthetic coordinates
 /// must not turn an unspecified alkene into a specified isomer.
 enum CDKMDLStereo {
+    /// Atom parity describes stereo only in 0D connection tables. Drawings with
+    /// 2D coordinates are read from their wedges, as CDK and InChI read them.
     static func attachParityCarriers(to molecule: inout Molecule) {
+        if let box = molecule.boundingBox(), box.width > 0.0001 || box.height > 0.0001 { return }
         for index in molecule.atoms.indices where molecule.atoms[index].chirality != .none {
             let atom = molecule.atoms[index]
             let neighbors = molecule.neighbors(of: atom.id).sorted {
@@ -44,7 +47,7 @@ enum CDKMDLStereo {
                 let right = molecule.neighbors(of: bond.a2).filter({ $0 != bond.a1 }).sorted().first
             else { continue }
             bond.stereoReferenceAtomIDs = [left, bond.a1, bond.a2, right]
-            guard let value = geometry(bond, in: molecule) else { continue }
+            guard let value = drawnGeometry(bond, left: left, right: right, in: molecule) else { continue }
             bond.doubleBondStereo = value
             molecule.bonds[index] = bond
         }
@@ -131,6 +134,31 @@ enum CDKMDLStereo {
             }
         }
         return molecule
+    }
+
+    /// The configuration a 2D drawing gives a double bond, as CDK's
+    /// `StereoElementFactory2D.createGeometric` reads it: each end must have one
+    /// or two substituents placed off the bond axis by a determinant of at least
+    /// 0.1 in drawing units, so nearly linear drawings stay unspecified.
+    private static func drawnGeometry(
+        _ bond: Bond, left: Int, right: Int, in molecule: Molecule
+    ) -> DoubleBondStereo? {
+        func position(_ id: Int) -> CGPoint? { molecule.atom(id: id)?.position }
+        func side(_ end: Int, _ other: Int, first: Int) -> Int? {
+            let substituents = molecule.neighbors(of: end).filter { $0 != other }
+            guard substituents.count == 1 || substituents.count == 2,
+                let a = position(first),
+                let b = position(substituents.count == 2 ? substituents.first { $0 != first }! : end),
+                let c = position(other)
+            else { return nil }
+            let det = Double((a.x - c.x) * (b.y - c.y) - (a.y - c.y) * (b.x - c.x))
+            guard abs(det) >= 0.1 else { return nil }
+            return det > 0 ? 1 : -1
+        }
+        guard let u = side(bond.a1, bond.a2, first: left), let v = side(bond.a2, bond.a1, first: right) else {
+            return nil
+        }
+        return u * v > 0 ? .trans : .cis
     }
 
     private static func geometry(_ bond: Bond, in molecule: Molecule) -> DoubleBondStereo? {

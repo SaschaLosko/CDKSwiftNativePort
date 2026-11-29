@@ -24,6 +24,10 @@ Vendored source:
 - License copy: `Sources/IUPACInChI/LICENSE-IUPAC-InChI.txt`
 - External contributor notice: `Sources/IUPACInChI/External-contributors-IUPAC-InChI.txt`
 
+Test fixtures under `Tests/CDKSwiftNativePortTests/Smiles/JavaStereoReference`
+contain molfiles from ChEBI (https://www.ebi.ac.uk/chebi/), available under the
+Creative Commons Attribution 4.0 International license.
+
 `CDKSwiftNativePort` includes compact color tables for optional 3D atom-color
 palettes used by host renderers.
 

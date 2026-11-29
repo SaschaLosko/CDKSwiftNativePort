@@ -135,21 +135,11 @@ public final class CDKSmilesParser {
             atomMapNumber: Int? = nil
         ) -> Int {
             nextAtomID += 1
-            var atom = Atom(
-                id: nextAtomID,
-                element: element,
-                position: .zero,
-                charge: charge,
-                isotopeMassNumber: isotopeMass,
-                aromatic: aromatic,
-                chirality: chirality,
-                explicitHydrogenCount: explicitHydrogenCount,
-                substitutionCount: exactDegree ?? totalConnectivity,
-                unsaturated: unsaturated ?? valence,
-                ringBondCount: ringMembership ?? ringSize,
-                atomClass: atomClass,
-                atomMapNumber: atomMapNumber)
-            atom.charge = charge
+            let atom = Self.makeAtom(
+                id: nextAtomID, element: element, aromatic: aromatic, charge: charge,
+                isotopeMass: isotopeMass, chirality: chirality, explicitHydrogenCount: explicitHydrogenCount,
+                substitutionCount: exactDegree ?? totalConnectivity, unsaturated: unsaturated ?? valence,
+                ringBondCount: ringMembership ?? ringSize, atomClass: atomClass, atomMapNumber: atomMapNumber)
             stereoNeighborOrder[atom.id] = currentAtom.map { [$0] } ?? []
             if chirality != .none, explicitHydrogenCount == 1 {
                 stereoNeighborOrder[atom.id, default: []].append(atom.id)
@@ -660,6 +650,20 @@ public final class CDKSmilesParser {
             molecule.assignWedgeHashFromChiralCenters()
         }
         return molecule
+    }
+
+    /// Kept outside `parseCoreSmiles`: building an `Atom` inside that function's
+    /// nested closures gives a stack frame that AddressSanitizer builds cannot lower.
+    private static func makeAtom(
+        id: Int, element: String, aromatic: Bool, charge: Int, isotopeMass: Int?,
+        chirality: AtomChirality, explicitHydrogenCount: Int?, substitutionCount: Int?,
+        unsaturated: Int?, ringBondCount: Int?, atomClass: Int?, atomMapNumber: Int?
+    ) -> Atom {
+        Atom(
+            id: id, element: element, position: .zero, charge: charge, isotopeMassNumber: isotopeMass,
+            aromatic: aromatic, chirality: chirality, explicitHydrogenCount: explicitHydrogenCount,
+            substitutionCount: substitutionCount, unsaturated: unsaturated, ringBondCount: ringBondCount,
+            atomClass: atomClass, atomMapNumber: atomMapNumber)
     }
 
     private func validateAromaticConstraints(in molecule: Molecule) throws {

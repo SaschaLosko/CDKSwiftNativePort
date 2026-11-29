@@ -140,10 +140,10 @@ final class CMLReaderPortTests: XCTestCase {
               <molecule id="trans12dichlorocyclohexane">
                 <atomArray>
                   <atom id="a1" elementType="C">
-                    <atomParity atomRefs4="a7 a2 a6 a8">1</atomParity>
+                    <atomParity atomRefs4="a7 a2 a6 a1">1</atomParity>
                   </atom>
                   <atom id="a2" elementType="C">
-                    <atomParity atomRefs4="a8 a3 a1 a7">-1</atomParity>
+                    <atomParity atomRefs4="a8 a3 a1 a2">-1</atomParity>
                   </atom>
                   <atom id="a3" elementType="C" />
                   <atom id="a4" elementType="C" />
@@ -176,8 +176,8 @@ final class CMLReaderPortTests: XCTestCase {
         }.map(\.stereo)
 
         XCTAssertEqual(chlorineStereo.count, 2)
-        XCTAssertTrue(chlorineStereo.contains(.up) || chlorineStereo.contains(.upReversed))
-        XCTAssertTrue(chlorineStereo.contains(.down) || chlorineStereo.contains(.downReversed))
+        XCTAssertTrue(chlorineStereo.allSatisfy { $0 != .none })
+        try assertWedgesEncodeStoredConfigurations(molecule)
     }
 
     func testAtomParityKeepsLigandOrderWhenRefsPointToLaterAtoms() throws {
@@ -235,8 +235,30 @@ final class CMLReaderPortTests: XCTestCase {
             let a2 = molecule.atom(id: bond.a2)?.element.uppercased()
             return a1 == "CL" || a2 == "CL"
         }.map(\.stereo)
-        XCTAssertTrue(chlorineStereo.contains(.up) || chlorineStereo.contains(.upReversed))
-        XCTAssertTrue(chlorineStereo.contains(.down) || chlorineStereo.contains(.downReversed))
+        // These parities describe the cis (meso) isomer, as Java CDK 2.14.1 reads
+        // them too (InChIKey GZEZIBFVJYNETN-OLQVQODUSA-N), so both chlorines carry
+        // the same kind of wedge on the flat ring.
+        let kinds = Set(chlorineStereo.map { [.up, .upReversed].contains($0) ? "wedge" : "hash" })
+        XCTAssertEqual(chlorineStereo.count, 2)
+        XCTAssertEqual(kinds.count, 1)
+        try assertWedgesEncodeStoredConfigurations(molecule)
+    }
+
+    /// The drawn wedges must read back as each stored atom configuration.
+    private func assertWedgesEncodeStoredConfigurations(
+        _ molecule: Molecule, file: StaticString = #filePath, line: UInt = #line
+    ) throws {
+        let stored = CDKTetrahedralStereoPerception.centers(in: molecule)
+        var drawing = molecule
+        drawing.coordinatesAreGenerated = false
+        let drawn = CDKTetrahedralStereoPerception.centers(in: drawing)
+        XCTAssertFalse(stored.isEmpty, file: file, line: line)
+        for (center, configuration) in stored {
+            let read = try XCTUnwrap(drawn[center], file: file, line: line)
+            XCTAssertEqual(
+                read.isAnticlockwise(listing: configuration.ligands), configuration.anticlockwise,
+                file: file, line: line)
+        }
     }
 
     func testParsesAromaticBondTypeChildAndMarksAtomsAromatic() throws {

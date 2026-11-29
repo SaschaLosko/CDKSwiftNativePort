@@ -30,6 +30,9 @@ These file boundaries do not change the public API.
 - `BondTopology`
 - `BondQueryType`
 - `AtomChirality`
+- `CDKTetrahedralStereo` (a center, its four ordered ligands and `@`/`@@`
+  winding) and `CDKTetrahedralStereoPerception.centers(in:)`, which reads them
+  from drawn wedges or stored configurations
 - `AtomQueryType`
 - `CxCoordinate`
 - `CxRadicalType`

@@ -80,9 +80,26 @@ enum CDKInChIOfficialLibraryGenerator {
         var isotopes: [Int32] = []
         var implicitHydrogens: [Int32] = []
 
-        let hasExplicitHydrogenAtoms = atoms.contains {
-            CDKDescriptorSupport.canonicalElementSymbol($0.element).uppercased() == "H"
+        var hasHydrogenNeighbor: Set<Int> = []
+        let elementByID = Dictionary(uniqueKeysWithValues: atoms.map { ($0.id, $0.element) })
+        for bond in bonds {
+            for (atom, other) in [(bond.a1, bond.a2), (bond.a2, bond.a1)]
+            where CDKDescriptorSupport.canonicalElementSymbol(elementByID[other] ?? "").uppercased() == "H" {
+                hasHydrogenNeighbor.insert(atom)
+            }
         }
+        func isHydrogen(_ atom: Atom) -> Bool {
+            CDKDescriptorSupport.canonicalElementSymbol(atom.element).uppercased() == "H"
+        }
+        // Structures that list hydrogens as atoms everywhere (CML from name
+        // translation states `hydrogenCount="0"` on the rest) are hydrogen-
+        // complete, so radical centers do not gain hydrogens. Otherwise an atom
+        // without a stated count takes its default valence, as in SMILES.
+        let hydrogenComplete =
+            !hasHydrogenNeighbor.isEmpty
+            && atoms.allSatisfy {
+                isHydrogen($0) || $0.explicitHydrogenCount != nil || hasHydrogenNeighbor.contains($0.id)
+            }
         for (atomIndex, atom) in atoms.enumerated() {
             let symbol = CDKDescriptorSupport.canonicalElementSymbol(atom.element)
             let encoded = Array(symbol.utf8.prefix(symbolStride - 1))
@@ -92,12 +109,7 @@ enum CDKInChIOfficialLibraryGenerator {
             charges.append(Int32(atom.charge))
             isotopes.append(Int32(atom.isotopeMassNumber ?? 0))
 
-            // Structures built atom by atom (CML parity, stored alkene geometry,
-            // generated layouts) that list any hydrogen explicitly are treated as
-            // hydrogen-complete, so radical centers do not gain hydrogens. Molfiles
-            // with only some explicit hydrogens use the molfile path instead.
-            if CDKDescriptorSupport.canonicalElementSymbol(atom.element).uppercased() == "H" || hasExplicitHydrogenAtoms
-            {
+            if isHydrogen(atom) || (atom.explicitHydrogenCount == nil && hydrogenComplete) {
                 implicitHydrogens.append(0)
             } else if let explicitHydrogenCount = atom.explicitHydrogenCount {
                 implicitHydrogens.append(Int32(max(0, explicitHydrogenCount)))
@@ -138,21 +150,18 @@ enum CDKInChIOfficialLibraryGenerator {
         var stereoNeighbors: [Int32] = []
         var stereoParities: [Int32] = []
 
-        for atom in atoms where atom.chirality != .none {
-            guard let ligandOrdering = atom.ligandOrderingAtomIDs,
-                ligandOrdering.count == 4,
-                let center = atomIndexByID[atom.id]
-            else {
-                continue
-            }
-
-            let mappedNeighbors = ligandOrdering.compactMap { atomIndexByID[$0] }
+        // Stored configurations and drawn wedges, as the SMILES writer sees them.
+        let tetrahedral = CDKTetrahedralStereoPerception.centers(in: molecule)
+        for atom in atoms {
+            guard let stereo = tetrahedral[atom.id], let center = atomIndexByID[atom.id] else { continue }
+            let mappedNeighbors = stereo.ligands.compactMap { atomIndexByID[$0] }
             guard mappedNeighbors.count == 4 else { continue }
 
             stereoCenters.append(center)
             stereoTypes.append(2)
             stereoNeighbors.append(contentsOf: mappedNeighbors)
-            stereoParities.append(atom.chirality == .clockwise ? 1 : 2)
+            // InChI parity 1 is the SMILES `@` order of the listed neighbors.
+            stereoParities.append(stereo.anticlockwise ? 1 : 2)
         }
 
         for bond in bonds where bond.doubleBondStereo != nil {

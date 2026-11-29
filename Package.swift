@@ -55,7 +55,10 @@ let package = Package(
                 "Reaction/port_metadata.json",
                 "RInChI/UpstreamReference",
             ],
-            resources: [.copy("MDL/RGroupEnumerationFixtures"), .copy("Rendering/JavaReference")]
+            resources: [
+                .copy("MDL/RGroupEnumerationFixtures"), .copy("Rendering/JavaReference"),
+                .copy("Smiles/JavaStereoReference"),
+            ]
         ),
     ],
     swiftLanguageModes: [.v6]

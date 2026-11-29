@@ -4,6 +4,42 @@ All notable changes to this project are documented in this file.
 
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
+## 1.4.68
+
+- Write isomeric SMILES `@`/`@@` from drawn wedges and hashes, read as Java CDK
+  2.14.1's `StereoElementFactory2D` reads them, including ring centers, centers
+  with explicit hydrogen atoms and hashes whose wide end is at the center.
+  Stored configurations (SMILES, InChI, CML, 0D CTfile parity) are now written
+  for the neighbor order of the written SMILES; they used to be copied
+  unchanged and were inverted whenever that order differed. Bracket atoms state
+  their hydrogen count from CDK's MDL valence model; organic atoms with a stated
+  default count are written without brackets. CXSMILES no longer emits a
+  tetrahedral center's ligand order as `LO`.
+- New public `CDKTetrahedralStereoPerception` and `CDKTetrahedralStereo` give
+  the tetrahedral configurations of a structure with an ordered ligand list.
+- InChI from molfiles that have cis/trans geometry keeps their wedge-defined
+  tetrahedral stereo; it was dropped on that path. In SMILES input, atoms next
+  to explicit `[H]` atoms keep their implicit hydrogens; a structure is treated
+  as hydrogen-complete only when every heavy atom states its count or has a
+  hydrogen atom neighbor, as name-translation CML does.
+- Molfile alkene geometry uses CDK's 0.1 determinant threshold, so nearly
+  linear drawings stay unspecified. Atom parity in 2D molfiles no longer defines
+  stereo; drawings are read from their wedges, as in CDK and InChI.
+- Structures rebuilt from a Standard InChI take their ordered tetrahedral
+  neighbors from the reference library, and `assignWedgeHashFromChiralCenters`
+  places wedges that read back as each stored configuration, preferring bonds
+  that decide it clearly. InChI-rebuilt stereo now survives molfile, CML and
+  SMILES export.
+- Build the SMILES parser's atoms outside its nested closures: AddressSanitizer
+  builds crashed the compiler with "Incomplete scavenging after 2nd pass".
+- `SmilesTetrahedralStereoTests` compares 80 wedged ChEBI 252 molfiles with Java
+  CDK 2.14.1's isomeric SMILES and 24 ChEBI InChIs across six formats. Two CML
+  reader tests expected opposite wedges for parities that Java CDK reads as the
+  cis isomer; they now check that the wedges encode the stored configuration.
+  See `Documentation/CDK_COMPARISON.md` for the corpus results and remaining
+  differences.
+- All 774 tests pass on macOS and all 773 portable tests pass on ARM64 Ubuntu.
+
 ## 1.4.67
 
 - Restore hydrogen-complete InChI input for structures built atom by atom (CML

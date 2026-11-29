@@ -211,20 +211,26 @@ public struct Molecule: Hashable, Codable, Sendable {
         return max(0, Int(round(targetValence - bondOrderSum)))
     }
 
+    /// Draws one wedge or hash per stored tetrahedral configuration so that the
+    /// 2D drawing reads back as that configuration. Each center takes the free
+    /// single bond with the best priority whose wedge the coordinates resolve.
     public mutating func assignWedgeHashFromChiralCenters() {
         let degreeByAtom = Dictionary(
             uniqueKeysWithValues: atoms.map { ($0.id, neighbors(of: $0.id).count) })
         let positionsByAtom = Dictionary(uniqueKeysWithValues: atoms.map { ($0.id, $0.position) })
 
         for atom in atoms where atom.chirality != .none {
+            guard let order = atom.ligandOrderingAtomIDs, order.count == 4 else { continue }
+            let desired = CDKTetrahedralStereo(
+                center: atom.id, ligands: order, anticlockwise: atom.chirality == .clockwise)
+            // Wedges already drawn at the center keep their meaning.
+            if CDKTetrahedralStereoPerception.perceivedFromWedges(atom.id, in: self) != nil { continue }
             let candidateIndices = bonds.indices.filter { idx in
                 let b = bonds[idx]
                 guard b.order == .single, b.stereo == .none else { return false }
                 return b.a1 == atom.id || b.a2 == atom.id
             }
-            guard !candidateIndices.isEmpty else { continue }
-
-            let picked = candidateIndices.min { lhs, rhs in
+            let ranked = candidateIndices.sorted { lhs, rhs in
                 let l = bondStereoPriority(for: bonds[lhs], around: atom.id, degreeByAtom: degreeByAtom)
                 let r = bondStereoPriority(for: bonds[rhs], around: atom.id, degreeByAtom: degreeByAtom)
                 if l != r { return l < r }
@@ -235,23 +241,29 @@ public struct Molecule: Hashable, Codable, Sendable {
                 if abs(lc - rc) > 0.0001 { return lc > rc }
                 return bonds[lhs].id < bonds[rhs].id
             }
-            guard let picked else { continue }
-
-            let fromA1 = bonds[picked].a1 == atom.id
-            switch (atom.chirality, fromA1) {
-            case (.clockwise, true):
-                bonds[picked].stereo = .up
-            case (.clockwise, false):
-                bonds[picked].stereo = .upReversed
-            case (.anticlockwise, true):
-                bonds[picked].stereo = .down
-            case (.anticlockwise, false):
-                bonds[picked].stereo = .downReversed
-            case (.none, _):
-                break
+            // Take the first bond, by priority, whose wedge decides the center
+            // clearly; InChI leaves nearly flat drawings undefined. Without one,
+            // take the clearest.
+            var best: (index: Int, stereo: BondStereo, volume: Double)?
+            for index in ranked {
+                let fromA1 = bonds[index].a1 == atom.id
+                bonds[index].stereo = fromA1 ? .up : .upReversed
+                let perceived = CDKTetrahedralStereoPerception.perceivedFromWedges(atom.id, in: self)
+                bonds[index].stereo = .none
+                guard let perceived, let matches = perceived.stereo.isAnticlockwise(listing: desired.ligands)
+                else { continue }
+                let stereo: BondStereo =
+                    matches == desired.anticlockwise ? (fromA1 ? .up : .upReversed) : (fromA1 ? .down : .downReversed)
+                if best == nil || perceived.volume > best!.volume { best = (index, stereo, perceived.volume) }
+                if perceived.volume >= Self.clearWedgeVolume { break }
             }
+            if let best { bonds[best.index].stereo = best.stereo }
         }
     }
+
+    /// The signed volume, in unit bond vectors, above which a single wedge
+    /// decides a center unambiguously (30 degrees out of line for three bonds).
+    private static let clearWedgeVolume = 0.5
 
     public func boundingBox() -> CGRect? {
         guard !atoms.isEmpty else { return nil }

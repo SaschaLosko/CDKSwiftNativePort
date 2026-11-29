@@ -220,6 +220,15 @@ private enum CDKInChIParser {
         applyTetrahedralLayer(layers: layers, to: &molecule)
         if layers["b"] != nil {
             ignoredTokens.append(contentsOf: try CDKInChIStereoDecoder.apply(inchi: trimmed, to: &molecule))
+        } else if layers["t"] != nil {
+            // The reference library also gives each tetrahedral center its ordered
+            // neighbors, which writers need to place the configuration. Without
+            // them the layer's parities still describe the structure.
+            var decoded = molecule
+            if let ignored = try? CDKInChIStereoDecoder.apply(inchi: trimmed, to: &decoded) {
+                molecule = decoded
+                ignoredTokens.append(contentsOf: ignored)
+            }
         }
         molecule = Depiction2DGenerator.generate(for: molecule)
         molecule.coordinatesAreGenerated = true
