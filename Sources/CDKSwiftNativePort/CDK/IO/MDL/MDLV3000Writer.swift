@@ -712,6 +712,9 @@ public enum CDKMDLV3000Writer {
             atoms: atoms,
             bonds: bonds)
         result.externalID = source.externalID
+        // Generated layouts carry no geometry; writers mark their alkenes as
+        // unspecified instead of exporting the layout's accidental geometry.
+        result.coordinatesAreGenerated = source.coordinatesAreGenerated
         result.sgroups = filteredSgroups(
             from: source.sgroups,
             atomIDs: atomIDs,

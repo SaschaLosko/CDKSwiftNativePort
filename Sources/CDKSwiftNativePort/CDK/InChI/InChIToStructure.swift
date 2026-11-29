@@ -220,10 +220,12 @@ private enum CDKInChIParser {
         applyTetrahedralLayer(layers: layers, to: &molecule)
         if layers["b"] != nil {
             ignoredTokens.append(contentsOf: try CDKInChIStereoDecoder.apply(inchi: trimmed, to: &molecule))
-        } else if layers["t"] != nil {
-            // The reference library also gives each tetrahedral center its ordered
-            // neighbors, which writers need to place the configuration. Without
-            // them the layer's parities still describe the structure.
+        } else {
+            // As Java CDK's InChIToStructure does, take bond orders, hydrogens,
+            // charges and ordered stereo neighbors from the reference library's
+            // reconstruction; the layer parser's own Kekulé and mobile-hydrogen
+            // assignment differs for many heteroaromatic systems and salts.
+            // Without the library result the parsed structure stands.
             var decoded = molecule
             if let ignored = try? CDKInChIStereoDecoder.apply(inchi: trimmed, to: &decoded) {
                 molecule = decoded

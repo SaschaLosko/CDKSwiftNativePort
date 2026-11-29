@@ -316,6 +316,8 @@ Java's for 3,975, and the two SMILES equal for 3,991. Known differences:
   drawings.
 - CTfile export still rejects cis/trans layouts it cannot reconcile in rings,
   and multi-component InChIs with metal centers do not rebuild reliably.
+- Since 1.4.71, InChI-rebuilt structures take bond orders, hydrogens and
+  charges from the reference library, as Java CDK's `InChIToStructure` does.
 
 ### Additional 2.14 stereo regression work (1.4.51)
 

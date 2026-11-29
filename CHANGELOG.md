@@ -4,6 +4,24 @@ All notable changes to this project are documented in this file.
 
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
+## 1.4.71
+
+- Structures rebuilt from a Standard InChI take their bond orders, hydrogens
+  and charges from the reference library's reconstruction for every InChI, as
+  Java CDK's `InChIToStructure` does. The layer parser's own Kekulé and
+  mobile-hydrogen assignment was used for InChIs without stereo layers and gave
+  other structures for many heteroaromatic systems (thiophenes, furans, uracils,
+  imidazoles, pyrimidines) and salts. On a sample of 1,311 ChEBI 252 InChIs, the
+  share that round-trips its InChIKey through molfile, V3000, SDF, SMILES,
+  CXSMILES and CML rose from 797 to 1,279, with no structure that passed before
+  failing now.
+- V3000 export of a generated layout keeps its alkenes unspecified, as V2000
+  export does. The writer's root-structure copy dropped the generated-layout
+  flag, so the layout's accidental geometry was written as cis/trans.
+- `InChIRebuildRoundTripTests` covers 35 ChEBI InChIs across six formats and
+  the V3000 case.
+- All 778 tests pass on macOS and all 777 portable tests pass on ARM64 Ubuntu.
+
 ## 1.4.70
 
 - Molfiles that list the same bond twice no longer trap while reading alkene
