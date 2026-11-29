@@ -117,6 +117,7 @@ public final class CDKSmilesParser {
         }
 
         var stereoNeighborOrder: [Int: [Int]] = [:]
+        var followsPrecedingAtom: Set<Int> = []
 
         func appendAtom(
             element: String,
@@ -141,6 +142,7 @@ public final class CDKSmilesParser {
                 substitutionCount: exactDegree ?? totalConnectivity, unsaturated: unsaturated ?? valence,
                 ringBondCount: ringMembership ?? ringSize, atomClass: atomClass, atomMapNumber: atomMapNumber)
             stereoNeighborOrder[atom.id] = currentAtom.map { [$0] } ?? []
+            if currentAtom != nil { followsPrecedingAtom.insert(atom.id) }
             if chirality != .none, explicitHydrogenCount == 1 {
                 stereoNeighborOrder[atom.id, default: []].append(atom.id)
             }
@@ -639,7 +641,15 @@ public final class CDKSmilesParser {
         }
 
         for index in molecule.atoms.indices where molecule.atoms[index].chirality != .none {
-            let order = stereoNeighborOrder[molecule.atoms[index].id] ?? []
+            let id = molecule.atoms[index].id
+            var order = stereoNeighborOrder[id] ?? []
+            // A lone pair takes the place an implicit hydrogen would (OpenSMILES),
+            // as in `C[S@](=O)CC` or `C[P@](F)Cl`.
+            if order.count == 3, (molecule.atoms[index].explicitHydrogenCount ?? 0) == 0, !order.contains(id),
+                ["N", "P", "S", "AS", "SE", "TE"].contains(molecule.atoms[index].element.uppercased())
+            {
+                order.insert(id, at: followsPrecedingAtom.contains(id) ? 1 : 0)
+            }
             if order.count == 4 { molecule.atoms[index].ligandOrderingAtomIDs = order }
         }
         try validateAromaticConstraints(in: molecule)

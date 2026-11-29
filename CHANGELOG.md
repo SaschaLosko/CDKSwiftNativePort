@@ -4,6 +4,14 @@ All notable changes to this project are documented in this file.
 
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
+## 1.4.69
+
+- SMILES lone-pair stereocenters such as `C[S@](=O)CC` and `C[P@](F)Cl` keep
+  their configuration: the lone pair takes the place an implicit hydrogen would
+  (OpenSMILES), for N, P, S, As, Se and Te. 1.4.68 wrote these centers without
+  `@`/`@@`, and no earlier release gave them stereo in their InChI.
+- All 775 tests pass on macOS and all 774 portable tests pass on ARM64 Ubuntu.
+
 ## 1.4.68
 
 - Write isomeric SMILES `@`/`@@` from drawn wedges and hashes, read as Java CDK

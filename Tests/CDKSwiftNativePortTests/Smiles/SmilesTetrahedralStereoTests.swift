@@ -59,6 +59,21 @@ final class SmilesTetrahedralStereoTests: XCTestCase {
         XCTAssertNotEqual(try smilesKey(decalin), try smilesKey("C1CC[C@H]2CCCC[C@H]2C1"))
     }
 
+    /// A lone pair stands where an implicit hydrogen would, so sulfoxide and
+    /// phosphine centers keep their configuration through SMILES and InChI.
+    func testLonePairCentersKeepTheirConfiguration() throws {
+        let parser = CDKSmilesParser(flavor: .cdkDefault, generateCoordinates: false)
+        for (first, second) in [
+            ("C[S@](=O)CC", "C[S@@](=O)CC"), ("C[P@](F)Cl", "C[P@@](F)Cl"), ("[S@](C)(=O)CC", "[S@@](C)(=O)CC"),
+        ] {
+            let a = try smilesKey(first)
+            XCTAssertNotEqual(a, try smilesKey(second), first)
+            XCTAssertEqual(try smilesKey(generator.create(try parser.parseSmiles(first))), a, first)
+        }
+        // Both spellings of one sulfoxide configuration agree.
+        XCTAssertEqual(try smilesKey("C[S@](=O)CC"), try smilesKey("[S@@](C)(=O)CC"))
+    }
+
     /// Stereocenters are bracketed with their hydrogen count, and organic atoms
     /// with a stated default count are not.
     func testBracketAtomsStateTheirHydrogens() throws {
