@@ -4,6 +4,35 @@ All notable changes to this project are documented in this file.
 
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
+## 1.4.73
+
+- `CDKCIFReader` reads Crystallographic Information Files with the extensions
+  `cif`, `mcif` and `mmcif`, one molecule per data block:
+  - Small-molecule CIF: fractional or Cartesian atom sites, standard
+    uncertainties, and the first group of each disorder assembly. When the
+    asymmetric unit holds part of a molecule, the listed symmetry operations
+    complete it. A solid whose bonds run through the crystal shows one unit
+    cell instead, up to 400 atoms.
+  - mmCIF coordinate files: the first model and the first alternative
+    position of each residue, with formal charges.
+  - mmCIF chemical components: atoms, bond orders, aromatic bonds as a Kekulé
+    structure, charges, and ideal coordinates in preference to model
+    coordinates.
+- Coordinate-only structures get their bonds from interatomic distances with
+  covalent radii for the whole periodic table. Bond orders come from the
+  file's `_chem_comp_bond` records, from the standard amino acids and
+  nucleotides, or from the local geometry; formal charges are derived only
+  when the structure locates its hydrogens. Alkali and heavy alkaline-earth
+  ions stay unbonded.
+- `CDKCIFWriter` and `CDKFileExportFormat.cif` write molecules as mmCIF
+  chemical components, which keep bond orders and charges.
+- `CDKFileImporter` reads the three extensions and recognizes CIF text without
+  an extension.
+- Not read: space groups given by name only, without their symmetry
+  operations; further models and alternative positions; `_struct_conn`
+  records.
+- All 796 tests pass on macOS and all 795 portable tests pass on ARM64 Ubuntu.
+
 ## 1.4.72
 
 - 2D layout honours stored cis/trans configurations of ring double bonds that a

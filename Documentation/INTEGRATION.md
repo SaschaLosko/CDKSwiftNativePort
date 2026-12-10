@@ -69,6 +69,7 @@ guard let molecule = molecules.first else {
 - RXN and RDF
 - InChI
 - MOL2, PDB, XYZ
+- CIF and mmCIF
 - CML molecules and CML reactions
 
 ## 4. Read From Sandboxed File URLs

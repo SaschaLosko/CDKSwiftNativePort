@@ -102,6 +102,7 @@ Import and export coverage currently includes:
 - MOL2
 - PDB
 - XYZ
+- CIF and mmCIF (crystal structures, coordinate files, chemical components)
 - CML molecules
 - CML reactions
 - RXN V2000 and V3000

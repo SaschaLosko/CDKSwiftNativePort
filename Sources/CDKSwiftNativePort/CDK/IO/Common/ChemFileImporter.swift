@@ -60,6 +60,10 @@ public enum CDKFileImporter {
             fileExtensions: ["pdb", "ent"],
             utiIdentifiers: ["chemical/x-pdb"]),
         CDKFileImporterFormat(
+            displayName: "Crystallographic Information File",
+            fileExtensions: ["cif", "mcif", "mmcif"],
+            utiIdentifiers: ["chemical/x-cif", "chemical/x-mmcif"]),
+        CDKFileImporterFormat(
             displayName: "XYZ Coordinates",
             fileExtensions: ["xyz"],
             utiIdentifiers: ["chemical/x-xyz"]),
@@ -174,6 +178,8 @@ public enum CDKFileImporter {
             return try CDKXYZReader.read(text: text)
         case "pdb", "ent":
             return try CDKPDBReader.read(text: text)
+        case "cif", "mcif", "mmcif":
+            return try CDKCIFReader.read(text: text)
         case "mol2":
             return try CDKMol2Reader.read(text: text)
         case "cml":
@@ -276,6 +282,9 @@ public enum CDKFileImporter {
                 return try molecules(from: CDKCMLReactionReader.readReactions(text: text))
             }
             return try CDKCMLReader.read(text: text)
+        }
+        if CDKCIFReader.looksLikeCIF(text) {
+            return try CDKCIFReader.read(text: text)
         }
         if looksLikePDB(text) {
             return try CDKPDBReader.read(text: text)

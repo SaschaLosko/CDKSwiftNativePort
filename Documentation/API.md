@@ -275,6 +275,15 @@ Current CX support includes:
   - `CDKMol2Reader`
   - `CDKPDBReader`
   - `CDKXYZReader`
+- CIF / mmCIF:
+  - `CDKCIFReader` reads one molecule per data block from small-molecule CIF,
+    mmCIF coordinate files and mmCIF chemical components. Chemical components
+    keep their bond orders and charges. Coordinate-only structures get bonds
+    from interatomic distances and bond orders from the file's
+    `_chem_comp_bond` records, the standard residues, or the local geometry. A
+    small-molecule structure is completed by its symmetry operations when the
+    asymmetric unit holds part of a molecule; an extended solid shows one unit
+    cell. Only the first model and the first alternative position are read.
 - CML:
   - `CDKCMLReader`
 - reaction readers:
@@ -338,6 +347,7 @@ and extension-style host integrations.
 - `.rinchi`
 - `.mol2`
 - `.pdb`
+- `.cif` (mmCIF chemical components)
 - `.xyz`
 - `.cml`
 - `.rxn`
@@ -366,6 +376,7 @@ Legacy CDX/CDXML entry points throw an unsupported-format error.
   - `CDKPDBWriter`
   - `CDKXYZWriter`
   - `CDKCMLWriter`
+  - `CDKCIFWriter` (mmCIF chemical components with bond orders and charges)
 - reaction writers:
   - `CDKCMLReactionWriter`
     - `write(_ hierarchy:)`

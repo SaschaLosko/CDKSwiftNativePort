@@ -22,7 +22,7 @@ The supported Linux path includes:
 
 - chemistry models and Sgroup metadata
 - SMILES, CXSMILES, reaction SMILES, MDL, SDF, CML, RXN, RDF, MOL2, PDB, XYZ,
-  and InChI import/export
+  CIF, mmCIF and InChI import/export
 - 2D coordinate generation
 - SVG generation
 - descriptor and identifier services

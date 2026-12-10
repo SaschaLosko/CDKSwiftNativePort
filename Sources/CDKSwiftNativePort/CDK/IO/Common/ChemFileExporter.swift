@@ -15,6 +15,7 @@ public enum CDKFileExportFormat: String, CaseIterable, Identifiable, Sendable {
     case rinchi
     case mol2
     case pdb
+    case cif
     case xyz
     case cml
     // Reserved for source compatibility. These formats require an external extension.
@@ -148,6 +149,11 @@ public enum CDKFileExporter {
             fileExtensions: ["pdb", "ent"],
             utiIdentifiers: ["chemical/x-pdb"]),
         CDKFileExporterFormat(
+            format: .cif,
+            displayName: "Chemical Component CIF",
+            fileExtensions: ["cif"],
+            utiIdentifiers: ["chemical/x-cif"]),
+        CDKFileExporterFormat(
             format: .xyz,
             displayName: "XYZ Coordinates",
             fileExtensions: ["xyz"],
@@ -276,6 +282,8 @@ public enum CDKFileExporter {
             return try CDKMol2Writer.write(molecules)
         case .pdb:
             return try CDKPDBWriter.write(molecules)
+        case .cif:
+            return try CDKCIFWriter.write(molecules)
         case .xyz:
             return try CDKXYZWriter.write(molecules)
         case .cdx, .cdxml:
