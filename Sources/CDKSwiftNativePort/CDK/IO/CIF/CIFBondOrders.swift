@@ -243,9 +243,10 @@ struct CIFBondOrders {
                 var path: [Int] = []
                 var visited: Set<Int> = []
                 /// Looks for an alternating path from `node`, which has no partner yet, to another such atom.
-                func extend(_ node: Int) -> Bool {
+                func extend(_ node: Int, depth: Int = 0) -> Bool {
                     budget -= 1
-                    guard budget > 0 else { return false }
+                    // The depth bound keeps the search within a small thread stack.
+                    guard budget > 0, depth < 128 else { return false }
                     visited.insert(node)
                     defer { visited.remove(node) }
                     for next in partners[node] where !visited.contains(next) {
@@ -257,7 +258,7 @@ struct CIFBondOrders {
                         } else if let after = mate[next], !visited.contains(after) {
                             visited.insert(next)
                             defer { visited.remove(next) }
-                            if extend(after) {
+                            if extend(after, depth: depth + 1) {
                                 path += [node, next]
                                 return true
                             }

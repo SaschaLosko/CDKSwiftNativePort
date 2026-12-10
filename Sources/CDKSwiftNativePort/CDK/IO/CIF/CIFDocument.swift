@@ -215,9 +215,13 @@ struct CIFDocument {
 
 extension CIFDocument {
     /// Reads a CIF number, ignoring the standard uncertainty in `1.234(5)`.
+    ///
+    /// Values that are not finite, or too large to be a coordinate or a cell length, are rejected
+    /// here so that no later step has to guard its arithmetic against them.
     static func number(_ raw: String?) -> Double? {
         guard let raw, let value = known(raw) else { return nil }
-        guard let parenthesis = value.firstIndex(of: "(") else { return Double(value) }
-        return Double(value[..<parenthesis])
+        let digits = value.firstIndex(of: "(").map { value[..<$0] } ?? Substring(value)
+        guard let number = Double(digits), number.isFinite, abs(number) <= 1e6 else { return nil }
+        return number
     }
 }

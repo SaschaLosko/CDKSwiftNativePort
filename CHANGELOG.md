@@ -4,6 +4,17 @@ All notable changes to this project are documented in this file.
 
 The format is based on Keep a Changelog and this project follows Semantic Versioning.
 
+## 1.4.74
+
+- The CIF reader holds up against damaged and hostile files. Numbers that are
+  not finite or far outside any crystal are treated as missing, formal charges
+  are bounded, a pile of atoms in one spot is left unbonded instead of being
+  searched pair by pair, and the bond-order search stays within a 512 KB
+  thread stack.
+- `CIFUntrustedInputTests` reads 1,200 seeded mutations of crystal, coordinate
+  and chemical-component files and a set of hostile shapes on a small stack.
+- All 798 tests pass on macOS and all 797 portable tests pass on ARM64 Ubuntu.
+
 ## 1.4.73
 
 - `CDKCIFReader` reads Crystallographic Information Files with the extensions

@@ -89,6 +89,11 @@ public enum CDKCIFReader {
         return element(single) ?? element(String(letters))
     }
 
+    private static func formalCharge(_ raw: String?) -> Int {
+        guard let value = CIFDocument.number(raw), abs(value) <= 12 else { return 0 }
+        return Int(value.rounded())
+    }
+
     private static func makeAtom(
         id: Int, element: String, position: CIFVector?, charge: Int, label: String?
     ) -> Atom {
@@ -226,7 +231,7 @@ extension CDKCIFReader {
             atoms.append(
                 CrystalAtom(
                     label: name, element: element, position: CIFVector(x: px, y: py, z: pz),
-                    charge: table.value(row, charge).flatMap { Int($0) } ?? 0,
+                    charge: formalCharge(table.value(row, charge)),
                     residue: table.value(row, residueName) ?? "", residueKey: key))
         }
         return atoms
@@ -407,7 +412,7 @@ extension CDKCIFReader {
             var atom = makeAtom(
                 id: id, element: table.value(row, type).flatMap(element) ?? elementFromLabel(name) ?? "*",
                 position: positions?[row],
-                charge: CIFDocument.number(table.value(row, charge)).map { Int($0.rounded()) } ?? 0, label: name)
+                charge: formalCharge(table.value(row, charge)), label: name)
             atom.aromatic = isYes(table.value(row, aromatic))
             idByName[name] = id
             atoms.append(atom)

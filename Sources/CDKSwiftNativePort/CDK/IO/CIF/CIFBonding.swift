@@ -58,13 +58,16 @@ enum CIFBonding {
         }
         // Only metals reach further than 2.9 Å.
         let cellSize = sites.contains { isMetal($0.element) } ? longestReach : 2.9
-        func cell(_ p: CIFVector) -> Cell {
-            Cell(
-                x: Int((p.x / cellSize).rounded(.down)), y: Int((p.y / cellSize).rounded(.down)),
-                z: Int((p.z / cellSize).rounded(.down)))
+        func index(_ value: Double) -> Int {
+            let scaled = (value / cellSize).rounded(.down)
+            return scaled.isFinite ? Int(max(-1e15, min(1e15, scaled))) : 0
         }
+        func cell(_ p: CIFVector) -> Cell { Cell(x: index(p.x), y: index(p.y), z: index(p.z)) }
         var grid: [Cell: [Int]] = [:]
         for (index, site) in sites.enumerated() { grid[cell(site.position), default: []].append(index) }
+        // No real structure packs this many atoms into one cell; such a pile is left unbonded rather
+        // than searched pair by pair.
+        grid = grid.filter { $0.value.count <= 96 }
 
         var found: [(a: Int, b: Int, distance: Double)] = []
         for (index, site) in sites.enumerated() {

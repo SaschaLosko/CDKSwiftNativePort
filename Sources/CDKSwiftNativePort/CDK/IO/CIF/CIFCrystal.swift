@@ -109,6 +109,7 @@ struct CIFSymmetryOperation {
             } else if axis == nil {
                 return false
             }
+            guard value.isFinite, abs(value) <= 1_000 else { return false }
             switch axis {
             case "x": result.x += sign * value
             case "y": result.y += sign * value
